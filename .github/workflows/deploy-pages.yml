@@ -1,0 +1,68 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - claude/velocity-banking-heloc-app-ud027e
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: velocity-banking-heloc-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: velocity-banking-heloc-app
+        run: npm ci
+
+      - name: Run unit tests
+        working-directory: velocity-banking-heloc-app
+        run: npm test
+
+      - name: Build static export
+        working-directory: velocity-banking-heloc-app
+        env:
+          BASE_PATH: /Swimming-Pool-Contractor-Tools/velocity-banking
+        run: npm run build
+
+      - name: Assemble site (root site + app under /velocity-banking)
+        run: |
+          mkdir -p _site/velocity-banking
+          cp -r index.html css js assets LICENSE .nojekyll _site/ 2>/dev/null || true
+          cp -r velocity-banking-heloc-app/out/. _site/velocity-banking/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
